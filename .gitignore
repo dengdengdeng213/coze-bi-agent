@@ -1,0 +1,21 @@
+﻿# 忽略
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.log
+
+# 本地采集的回答（含线上对话，不入库；需要时用 collect_answers.py 重新采集）
+eval/answers/local_*.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 生成物
+/data/*.tmp
+*.pdf
