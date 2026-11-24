@@ -1,0 +1,98 @@
+{
+  "version": "1.1",
+  "table": "user_data",
+  "grain_note": "一行 = 一个订单；金额是订单金额 = 单价×数量。若上游是明细行，需先按订单号聚合再算客单价。",
+  "columns": {
+    "order": "订单号",
+    "date": "下单日期",
+    "amount": "金额",
+    "qty": "数量",
+    "status": "状态",
+    "category": "品类",
+    "channel": "渠道",
+    "new_customer": "是否新客"
+  },
+  "status": {
+    "valid": ["已付款", "已完成"],
+    "invalid": ["已退款", "待付款"],
+    "note": "有效订单用白名单（IN 已付款/已完成）。用黑名单（NOT IN 已退款/待付款）会让「已取消」「售后中」这类新状态被算进销售额——现有 file_query 示例 SQL 就是黑名单写法，与月报的白名单口径在同一条数据上会给出两个数。"
+  },
+  "metrics": {
+    "sales": {
+      "name": "销售额",
+      "expr": "SUM(CASE WHEN {pred} THEN CAST(\"{amount}\" AS REAL) END)",
+      "filter": "valid",
+      "decimals": 2,
+      "unit": "元",
+      "required": ["amount", "status"],
+      "definition": "有效订单的金额求和"
+    },
+    "orders": {
+      "name": "订单数",
+      "expr": "COUNT(DISTINCT CASE WHEN {pred} THEN \"{order}\" END)",
+      "filter": "valid",
+      "decimals": 0,
+      "unit": "单",
+      "required": ["order", "status"],
+      "definition": "有效订单的去重订单号个数"
+    },
+    "aov": {
+      "name": "客单价",
+      "expr": "({sales}) / NULLIF(({orders}), 0)",
+      "filter": "valid",
+      "decimals": 2,
+      "unit": "元",
+      "required": ["amount", "order", "status"],
+      "definition": "销售额 ÷ 有效订单数"
+    },
+    "qty": {
+      "name": "总件数",
+      "expr": "SUM(CASE WHEN {pred} THEN CAST(\"{qty}\" AS REAL) END)",
+      "filter": "valid",
+      "decimals": 0,
+      "unit": "件",
+      "required": ["qty", "status"],
+      "definition": "有效订单的数量求和"
+    },
+    "refund_rate": {
+      "name": "退款率",
+      "expr": "100.0 * SUM(CASE WHEN {pred} AND \"{status}\" = '已退款' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN {pred} THEN 1 ELSE 0 END), 0)",
+      "filter": "all",
+      "decimals": 2,
+      "unit": "%",
+      "is_rate": true,
+      "required": ["status"],
+      "definition": "已退款订单数 ÷ 当期全部订单数（分母含退款与待付款）"
+    },
+    "new_ratio": {
+      "name": "新客占比",
+      "expr": "100.0 * SUM(CASE WHEN {pred} AND \"{new_customer}\" = '是' THEN 1 ELSE 0 END) / NULLIF(SUM(CASE WHEN {pred} THEN 1 ELSE 0 END), 0)",
+      "filter": "valid",
+      "decimals": 2,
+      "unit": "%",
+      "is_rate": true,
+      "required": ["new_customer", "status"],
+      "definition": "有效订单中「是否新客=是」的订单数 ÷ 有效订单数"
+    },
+    "repurchase_rate": {
+      "name": "复购率",
+      "expr": null,
+      "filter": "valid",
+      "decimals": 2,
+      "unit": "%",
+      "is_rate": true,
+      "required": ["user_id", "order"],
+      "definition": "同一用户标识下订单数 ≥ 2 的用户数 ÷ 有下单用户数",
+      "note": "必须有用户唯一标识（user_id / 会员号）。现有示例表没有该字段 → 语义层在渲染前就拒答，不依赖模型自觉。"
+    },
+    "gross_margin": {
+      "name": "毛利额",
+      "expr": null,
+      "filter": "valid",
+      "decimals": 2,
+      "unit": "元",
+      "required": ["cost", "amount"],
+      "definition": "销售额 − 成本"
+    }
+  }
+}
