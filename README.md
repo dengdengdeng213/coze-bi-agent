@@ -120,6 +120,7 @@ python scripts/selftest.py
 │  ├─ 03_事故复盘.md           4 次真实事故：现象 / 根因 / 修法 / 现在怎么防
 │  ├─ 04_评测方法.md           评测集设计、断言类型、如何加用例
 │  ├─ 05_发布与演示.md         发布勾选清单 + 40 秒演示脚本
+│  ├─ 06_Git与GitHub.md        Git/GitHub 配置、推送、常踩的坑
 │  ├─ 12_report_gen_对齐指标修复.md
 │  ├─ history_11_report_gen_v1.md   历史版本（7 节点），仅存档
 │  └─ img/                    架构图与三张节点图
