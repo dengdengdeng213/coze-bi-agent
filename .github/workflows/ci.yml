@@ -1,0 +1,27 @@
+name: selftest
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.11"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # 只用标准库；openpyxl 仅用于本地生成 xlsx，CI 里不需要
+      - name: Run all self-tests
+        run: python scripts/selftest.py --verbose
+
+      - name: Rebuild baseline data and verify numbers
+        run: python data/rebuild_baseline.py

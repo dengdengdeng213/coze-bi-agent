@@ -108,7 +108,7 @@ def main():
         from dulwich.repo import Repo
     except ImportError:
         print("缺少 dulwich：pip install dulwich\n"
-              "或直接安装 Git 后执行 scripts/git_init.ps1")
+              "或安装 Git 后手动执行 `git init` + `git add .` + `git commit`")
         return 1
 
     git_dir = os.path.join(ROOT, ".git")
