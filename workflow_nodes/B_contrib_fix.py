@@ -176,11 +176,12 @@ def compute(rows, cols):
         "facts_json": json.dumps(facts, ensure_ascii=False),
         "cur_total": round(cur_total, 2),
         "prev_total": round(prev_total, 2),
-        "total_rate": None if rate is None else round(rate, 2),
+        # 扣子的 Number 变量不接受 null：不可计算时返回 0.0，
+        # 语义由 state（zero_base / no_data）表达，facts_json 里保留 null。
+        "total_rate": 0.0 if rate is None else round(rate, 2),
         "dim_count": len(dims),
         "main_dim": main_dim,
-        "main_share": main_share,
-        "dims": dims,
+        "main_share": 0.0 if main_share is None else main_share,
     }
 
 
