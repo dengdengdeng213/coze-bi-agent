@@ -22,6 +22,7 @@ ROOT = os.path.dirname(HERE)
 
 STEPS = [
     ("D · 解析清洗", os.path.join(ROOT, "workflow_nodes", "D_parse_file.py"), "自测：", []),
+    ("F · 执行SQL(同源)", os.path.join(ROOT, "workflow_nodes", "F_exec_sql.py"), "自测：", []),
     ("A · SQL 网关", os.path.join(ROOT, "workflow_nodes", "A_sql_guard.py"), "自测：", []),
     ("B · 贡献度三态", os.path.join(ROOT, "workflow_nodes", "B_contrib_fix.py"), "=== 正常月份", []),
     ("E · 对齐指标", os.path.join(ROOT, "workflow_nodes", "E_align_metrics.py"), "align_ok=True", []),

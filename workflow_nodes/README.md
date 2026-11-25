@@ -7,12 +7,13 @@
 |---|---|---|
 | `D_parse_file.py` | 替换「解析文件」 | 列名别名 + 金额/日期清洗 + 去重 + **data_quality** |
 | `A_sql_guard.py` | 替换「安全校验」 | 词法白名单 + 表名白名单 + 危险函数 + **SQL 形态契约** |
+| `F_exec_sql.py` | 替换「执行SQL」 | **与 D 同一套清洗**建表再执行，否则英文表会 `no such column` |
 | `B_contrib_fix.py` | 替换「计算贡献度」 | 三态（正常 / 零基期 / 无数据）+ 结构化 `facts_json` |
 | `E_align_metrics.py` | 替换「对齐指标」 | **先算后舍**（20.24 不是 20.3）+ 列不成对要报错 |
 | `C_grounding_guard.py` | **新增**（解读之后） | 数字回溯 + 环比断言绑定 + 标签绑定 |
 
 每个文件底部都有 `if __name__ == "__main__"` 自测，直接 `python 文件名.py` 可跑；
-`python scripts/selftest.py` 会一次跑完九个检查项。
+`python scripts/selftest.py` 会一次跑完十个检查项。
 
 ---
 
@@ -22,7 +23,7 @@
 ① 解析文件        ← D_parse_file.py
 ② 生成SQL
 ③ 安全校验        ← A_sql_guard.py
-④ 执行SQL
+④ 执行SQL         ← F_exec_sql.py   （必须与 D 同源，否则英文表查不到中文列名）
 ⑤ 计算贡献度      ← B_contrib_fix.py
    对齐指标        ← E_align_metrics.py
 ⑥ 解读
@@ -64,6 +65,50 @@
 
 > xlsx 解析走的是标准库 `zipfile` + XML，同时支持 `sharedStrings` 和 `inlineStr` 两种存法
 > —— 你现在的测试文件就是 `inlineStr`，只认 sharedStrings 的实现会读不出来。
+
+---
+
+## F · 执行SQL（必须与 D 同源）
+
+### 节点配置
+
+| 项 | 值 |
+|---|---|
+| 输入 `file` | 开始 / `file` |
+| 输入 `sql` | 安全校验 / `sql` |
+| 输出 | `columns` `rows_json` `row_count` `error` `preview_rows` `data_quality` |
+
+### 为什么非改不可
+
+执行SQL 是独立代码节点，自己下载文件、自己建表。只换解析节点的话：
+
+```
+解析层 schema：订单号 / 下单日期 / 金额   （D 已把英文列名映射成中文）
+执行层建表：OrderID / OrderDate / Amount  （旧版原样入表）
+→ SQL 里的 "订单号" 不存在 → no such column: 订单号
+```
+
+所以 F 把 D 的读源 / 解析 / 清洗函数**逐字复制**过来，建一张中文标准列名的表再执行。
+自测里有一条专门比对：同一文件，D 的 `row_count` 必须等于 F 清洗后的有效行数（40/40、11292/11292）。
+
+### 额外加的两道防护
+
+| 防护 | 行为 |
+|---|---|
+| 非 SELECT | `error="只允许 SELECT 语句（当前：DROP TABLE …）"`，不执行 |
+| 结果 > 1000 行 | 截断并提示「请让用户改成聚合查询」，避免把 token 打爆 |
+
+### 自测（7/7）
+
+```
+[PASS] 中文40行 · 品类排名        rows=6  值=13470.37
+[PASS] 英文脏表 · 10月销售额      rows=1  值=432066.70    ← 与真值一致
+[PASS] 中文xlsx · 品类排名        rows=6  值=13470.37
+[PASS] 与 D 一致：orders_cn_40.csv      D=40 / F=40
+[PASS] 与 D 一致：orders_en_dirty.csv   D=11292 / F=11292
+[PASS] 空 SQL：error=SQL 为空
+[PASS] 非 SELECT：error=只允许 SELECT 语句
+```
 
 ---
 

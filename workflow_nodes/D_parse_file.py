@@ -329,10 +329,21 @@ def clean(header, body, mapping):
 
 
 # ---------------- schema_text ----------------
+def describe_type(file_type, meta):
+    """给模型看的一句话，不要直接 str(dict)。"""
+    if not meta:
+        return file_type
+    if file_type == "csv":
+        return "csv（编码 %s，分隔符 %s）" % (meta.get("encoding", "?"), meta.get("delimiter", ","))
+    if file_type == "xlsx":
+        return "xlsx（工作表 %s）" % meta.get("sheet", "sheet1")
+    return file_type
+
+
 def build_schema(rows, mapping, quality, file_type, meta):
     cols = list(CANON.values())
     lines = ["表名：user_data",
-             "文件类型：%s%s" % (file_type, ("（%s）" % meta if meta else "")),
+             "文件类型：%s" % describe_type(file_type, meta),
              "行数：%d（原始 %d 行，清洗后有效 %d 行）"
              % (quality["rows_out"], quality["rows_in"], quality["rows_out"]),
              "", "字段："]
@@ -348,10 +359,15 @@ def build_schema(rows, mapping, quality, file_type, meta):
                 uniq.append(v)
         if c == CANON["date"]:
             lines.append("- %s（日期，范围 %s ~ %s）" % (c, min(non_empty), max(non_empty)))
-        elif c == CANON["amount"]:
+        elif c in (CANON["amount"], CANON["qty"]):
             nums = [float(v) for v in non_empty if isinstance(v, (int, float))]
-            lines.append("- %s（数值，范围 %.2f ~ %.2f，单位元）"
-                         % (c, min(nums), max(nums)) if nums else "- %s（数值）" % c)
+            unit = "元" if c == CANON["amount"] else "件"
+            if nums:
+                fmt = "%.2f" if c == CANON["amount"] else "%g"
+                lines.append(("- %s（数值，范围 " + fmt + " ~ " + fmt + "，单位%s）") %
+                             (c, min(nums), max(nums), unit))
+            else:
+                lines.append("- %s（数值）" % c)
         elif len(uniq) <= LOW_CARDINALITY:
             lines.append("- %s（文本，%d 种取值：%s）" % (c, len(uniq), " / ".join(str(u) for u in uniq)))
         else:
