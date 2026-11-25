@@ -383,6 +383,10 @@ async def main(args: Args) -> Output:
         cols = [d[0] for d in cur.description or []]
         data_rows = [list(r) for r in cur.fetchall()]
 
+        # 浮点尾巴（19202.269999999997）只影响展示，不影响结论：
+        # 解读层用的是对齐后的 metric_text。这里顺手收敛到 6 位，避免下游直接渲染时难看。
+        data_rows = [[round(v, 6) if isinstance(v, float) else v for v in r] for r in data_rows]
+
         truncated = False
         if len(data_rows) > MAX_ROWS:
             data_rows = data_rows[:MAX_ROWS]
