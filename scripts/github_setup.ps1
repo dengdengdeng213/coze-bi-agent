@@ -19,7 +19,9 @@
 param(
     [string]$GitHubUser = "",
     [string]$Email = "",
-    [switch]$RewriteAuthor
+    [switch]$RewriteAuthor,
+    [ValidateSet("ssh", "https")]
+    [string]$Mode = "ssh"
 )
 
 $ErrorActionPreference = "Stop"
@@ -60,7 +62,7 @@ if ($branch -ne "main") {
     Ok "分支 $branch → main"
 }
 
-# ---------- 3. SSH 授权 ----------
+# ---------- 3. 授权 ----------
 function Test-GitHubSsh {
     try {
         $out = & ssh -T -o BatchMode=yes -o ConnectTimeout=10 git@github.com 2>&1 | Out-String
@@ -68,39 +70,47 @@ function Test-GitHubSsh {
     } catch { return $false }
 }
 
-Info "检查 GitHub SSH 授权…"
-if (-not (Test-GitHubSsh)) {
-    $pubPath = Join-Path $env:USERPROFILE ".ssh\id_ed25519.pub"
-    if (-not (Test-Path $pubPath)) {
-        throw "找不到公钥 $pubPath。先生成：ssh-keygen -t ed25519 -f `"$env:USERPROFILE\.ssh\id_ed25519`" -N `"`""
-    }
-    $pub = (Get-Content $pubPath -Raw).Trim()
-    Set-Clipboard -Value $pub
-    Write-Host ""
-    Write-Host "  你的公钥（已复制到剪贴板）:" -ForegroundColor Cyan
-    Write-Host "  $pub" -ForegroundColor Cyan
-    Write-Host ""
-    Write-Host "  接下来 3 步，30 秒：" -ForegroundColor Yellow
-    Write-Host "   1) 浏览器会打开 GitHub 的 Add new SSH key 页面"
-    Write-Host "   2) Title 随便写（例如 laptop），Key 直接 Ctrl+V 粘贴"
-    Write-Host "   3) 点 Add SSH key"
-    Start-Process "https://github.com/settings/ssh/new"
-    Read-Host "  完成后按回车，我会重新验证"
-
+if ($Mode -eq "ssh") {
+    Info "检查 GitHub SSH 授权…"
     if (-not (Test-GitHubSsh)) {
-        Warn "仍未通过。常见原因：没点 Add、复制时少了开头 3 个字符、或用错了账号。"
-        Warn "可手动验证：ssh -T git@github.com（成功会打印 Hi <你的用户名>!）"
-        throw "SSH 授权未完成，已停止。"
+        $pubPath = Join-Path $env:USERPROFILE ".ssh\id_ed25519.pub"
+        if (-not (Test-Path $pubPath)) {
+            throw "找不到公钥 $pubPath。先生成：ssh-keygen -t ed25519 -f `"$env:USERPROFILE\.ssh\id_ed25519`" -N `"`""
+        }
+        $pub = (Get-Content $pubPath -Raw).Trim()
+        Set-Clipboard -Value $pub
+        Write-Host ""
+        Write-Host "  你的公钥（已复制到剪贴板）:" -ForegroundColor Cyan
+        Write-Host "  $pub" -ForegroundColor Cyan
+        Write-Host ""
+        Write-Host "  接下来 3 步，30 秒：" -ForegroundColor Yellow
+        Write-Host "   1) 浏览器会打开 GitHub 的 Add new SSH key 页面"
+        Write-Host "   2) Title 随便写（例如 laptop），Key 直接 Ctrl+V 粘贴"
+        Write-Host "   3) 点 Add SSH key"
+        Start-Process "https://github.com/settings/ssh/new"
+        Read-Host "  完成后按回车，我会重新验证"
+
+        if (-not (Test-GitHubSsh)) {
+            Warn "仍未通过。常见原因：没点 Add、复制时少了开头 3 个字符、或用错了账号。"
+            Warn "也可以改用 HTTPS 模式（浏览器登录，不用 SSH）："
+            Warn "  powershell -ExecutionPolicy Bypass -File scripts\github_setup.ps1 -Mode https -GitHubUser $GitHubUser"
+            throw "SSH 授权未完成，已停止。"
+        }
     }
+    Ok "SSH 授权通过"
+} else {
+    Warn "使用 HTTPS 模式：首次 push 会弹出 Git Credential Manager 的浏览器登录窗口"
+    Warn "如果窗口没弹出，说明账号已缓存或 GCM 不可用，按提示输入用户名 + PAT 即可"
 }
-Ok "SSH 授权通过"
 
 # ---------- 4. 远端 ----------
+$remoteUrl = if ($Mode -eq "ssh") { "git@github.com:$GitHubUser/coze-bi-agent.git" } `
+             else { "https://github.com/$GitHubUser/coze-bi-agent.git" }
 $remote = ""
 try { $remote = (git remote get-url origin 2>$null) } catch { $remote = "" }
 if (-not $remote) {
-    git remote add origin "git@github.com:$GitHubUser/coze-bi-agent.git"
-    Ok "已添加 origin：git@github.com:$GitHubUser/coze-bi-agent.git"
+    git remote add origin $remoteUrl
+    Ok "已添加 origin：$remoteUrl"
 } else {
     Info "origin 已存在：$remote"
 }
