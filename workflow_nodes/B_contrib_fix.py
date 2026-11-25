@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 补丁 B · 计算贡献度（替换 anomaly_diag 节点⑥）
 ============================================================
@@ -61,7 +61,7 @@ def compute(rows, cols):
             "state": "bad_shape",
             "contrib_text": "无法解析对比数据：SQL 必须输出 3 列（维度 / 本期 / 上期），当前 %d 列。" % len(cols),
             "facts_json": "{}", "cur_total": 0.0, "prev_total": 0.0,
-            "total_rate": None, "dim_count": 0, "main_dim": "", "main_share": None,
+            "total_rate": 0.0, "dim_count": 0, "main_dim": "", "main_share": 0.0,
         }
 
     items = []
@@ -84,7 +84,7 @@ def compute(rows, cols):
             "contrib_text": "对比数据为空：SQL 必须输出 3 列（维度 / 本期 / 上期），本次返回 %d 行但均不符合该形态。"
                             % len(rows),
             "facts_json": "{}", "cur_total": 0.0, "prev_total": 0.0,
-            "total_rate": None, "dim_count": 0, "main_dim": "", "main_share": None,
+            "total_rate": 0.0, "dim_count": 0, "main_dim": "", "main_share": 0.0,
         }
 
     change = cur_total - prev_total
@@ -182,6 +182,7 @@ def compute(rows, cols):
         "dim_count": len(dims),
         "main_dim": main_dim,
         "main_share": 0.0 if main_share is None else main_share,
+        "dims": dims,          # 供本地评测用；扣子里不声明这个输出即可
     }
 
 
