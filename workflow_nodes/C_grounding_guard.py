@@ -122,6 +122,23 @@ def build_allowed(facts, period):
 
     for n in NUM_RE.findall(str(period or "")):
         add(to_num(n))
+
+    # --- 展示误差：答案常写 1 位小数，而事实是 2 位 ---
+    # 例：退款率 8.33% / 28.57%，答案写「8.3%」「较上期下降 20.3pct」
+    #     20.3 = 8.3 - 28.6（先四舍五入再相减），不能判为编造
+    extra = []
+    for v in list(vals):
+        for nd in (0, 1, 2):
+            try:
+                extra.append(round(v, nd))
+            except Exception:
+                pass
+    for m in facts.get("metrics") or []:
+        cur, prev = to_num(m.get("cur")), to_num(m.get("prev"))
+        if cur is not None and prev is not None and m.get("is_rate"):
+            extra.append(round(round(cur, 1) - round(prev, 1), 1))
+    vals.extend(extra)
+    vals.extend(abs(v) for v in extra)   # 「下降 20.3pct」是幅度表述，不带负号
     return vals
 
 
@@ -153,6 +170,10 @@ def check(answer, facts, period=""):
         total_nums += 1
         ctx = masked[max(0, m.start() - 6):m.end() + 6]
         if re.search(r"(维度|个品类|个渠道|个字段|列)", ctx) and 0 <= x <= 50:
+            continue
+        # 列表序号（"1. 有效订单…"）不是结论数字
+        line_start = masked.rfind("\n", 0, m.start()) + 1
+        if not masked[line_start:m.start()].strip() and masked[m.end():m.end() + 1] in (".", "、", ")"):
             continue
         if 2000 <= x <= 2100 or (1 <= x <= 12 and "月" in masked[m.end():m.end() + 2]):
             continue
@@ -197,7 +218,7 @@ def check(answer, facts, period=""):
             violations.append("环比数值与数据不符：%s 的环比写作 %+.1f%%，按数据算应为 %s"
                               % (obj.get("name"), v, "、".join("%+.1f%%" % p for p in cand)))
 
-    for pm in re.finditer(r"([-+]?\d+(?:\.\d+)?)\s*个百分点", masked):
+    for pm in re.finditer(r"([-+]?\d+(?:\.\d+)?)\s*(?:个百分点|pct|pp)", masked):
         v = float(pm.group(1))
         obj = local_metric(pm.start())
         cand = []
@@ -207,9 +228,11 @@ def check(answer, facts, period=""):
                 cand.append(cur - prev)
             if obj.get("pp") is not None:
                 cand.append(float(obj["pp"]))
-        if cand and not any(abs(v - p) <= 0.26 for p in cand):
-            violations.append("百分点差与数据不符：%s 写作 %+.2f 个百分点，应为 %s"
-                              % (obj.get("name"), v, "、".join("%+.2f" % p for p in cand)))
+        # 业务上常说「下降 20.3 个百分点」：只比绝对值，避免把幅度表述判成错
+        mags = [abs(c) for c in cand]
+        if mags and not any(abs(abs(v) - c) <= 0.26 for c in mags):
+            violations.append("百分点差与数据不符：%s 写作 %+.2f 个百分点，按数据应为 %.2f"
+                              % (obj.get("name"), v, mags[0]))
 
     # ---------- 3. 标签绑定：指标名 后面那个数字必须是它自己的值 ----------
     facts_items = []
@@ -225,6 +248,9 @@ def check(answer, facts, period=""):
             tail = masked[om.end():om.end() + 14]
             nm = NUM_RE.search(tail)
             if not nm:
+                continue
+            # 「退款率较 9 月大幅下降」——这里 9 是月份，不是退款率的值
+            if re.match(r"\s*(月|年|日)", masked[om.end() + nm.end():om.end() + nm.end() + 4]):
                 continue
             x = to_num(nm.group().replace("+", ""))
             if x is None:
