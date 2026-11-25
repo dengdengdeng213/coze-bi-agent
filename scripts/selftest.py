@@ -21,8 +21,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 STEPS = [
+    ("D · 解析清洗", os.path.join(ROOT, "workflow_nodes", "D_parse_file.py"), "自测：", []),
     ("A · SQL 网关", os.path.join(ROOT, "workflow_nodes", "A_sql_guard.py"), "自测：", []),
     ("B · 贡献度三态", os.path.join(ROOT, "workflow_nodes", "B_contrib_fix.py"), "=== 正常月份", []),
+    ("E · 对齐指标", os.path.join(ROOT, "workflow_nodes", "E_align_metrics.py"), "align_ok=True", []),
     ("C · 数字落地校验", os.path.join(ROOT, "workflow_nodes", "C_grounding_guard.py"), "自测：", []),
     ("语义层 · 基准比对", os.path.join(ROOT, "metrics", "semantic_layer.py"), "逐值比对", []),
     # --check：只复算不写文件，避免自测把 data/*.xlsx 改脏
