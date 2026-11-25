@@ -245,9 +245,20 @@ def check(answer, facts, period=""):
         if not name:
             continue
         for om in re.finditer(re.escape(name), masked):
-            tail = masked[om.end():om.end() + 14]
-            nm = NUM_RE.search(tail)
+            # 只在「同一个句子/同一行」里找指标后面的第一个数字：
+            #   太长会把下一行的口径序号当月值（实测：新客占比 → 抓到口径里的 "1."）
+            #   太短会把 56.7 截成 5（实测：数码贡献 56.7%）
+            window = masked[om.end():om.end() + 24]
+            cut = False
+            for sep in ("\n", "。", "；", "｜", "|"):
+                idx = window.find(sep)
+                if idx != -1:
+                    window = window[:idx]
+                    cut = True
+            nm = NUM_RE.search(window)
             if not nm:
+                continue
+            if nm.end() >= len(window) and not cut:   # 数字被窗口边界切断
                 continue
             # 「退款率较 9 月大幅下降」——这里 9 是月份，不是退款率的值
             if re.match(r"\s*(月|年|日)", masked[om.end() + nm.end():om.end() + nm.end() + 4]):
@@ -255,13 +266,20 @@ def check(answer, facts, period=""):
             x = to_num(nm.group().replace("+", ""))
             if x is None:
                 continue
+            pre = window[:nm.start()].rstrip()
+            nxt = window[nm.end():nm.end() + 1]
+            # 口径公式里的「总额 × 100%」不是指标值
+            if pre.endswith(("×", "*", "÷", "/")):
+                continue
+            if x == 100 and nxt == "%":
+                continue
             cand = [to_num(obj.get(k)) for k in ("cur", "prev", "change", "share")]
             cand = [c for c in cand if c is not None]
             if any(abs(x - c) <= 0.051 for c in cand):
                 prev, cur = to_num(obj.get("prev")), to_num(obj.get("cur"))
                 if (prev is not None and cur is not None
                         and abs(x - prev) <= 0.051 and abs(x - cur) > 0.051):
-                    before = masked[max(0, om.start() - 10):om.start()] + tail[:nm.start()]
+                    before = masked[max(0, om.start() - 10):om.start()] + window[:nm.start()]
                     if not any(k in before for k in PREV_MARK):
                         violations.append("本期/上期疑似错位：%s 后面紧跟 %s，等于上期值（本期应为 %g）"
                                           % (name, nm.group(), cur))
@@ -341,10 +359,33 @@ if __name__ == "__main__":
     bad_contrib = "本期销售额环比下降 47.42%，主因是服饰品类，贡献 73.1%，另外数码上涨抵消了部分跌幅。"
     refused = "无法计算复购率：当前表缺少用户唯一标识字段（如用户 ID、会员号），建议补充后再统计。"
 
+    # 线上真实输出（2026-11-24 扣子实测）。这四条曾经把校验器打出 4 个误报，
+    # 现在固定成回归用例，防止以后改规则又退回去。
+    real_report = """【2025 年 10 月 经营月报】
+核心指标表现
+销售额｜¥10,096.38｜-47.4%
+订单数｜10 单｜-41.2%
+客单价｜¥1,009.64｜-10.6%
+退款率｜8.3%｜较上期下降 20.3pct
+新客占比｜70.0%｜较上期上升 28.8pct
+核心结论：本月销售额、订单数均出现明显环比下滑，核心原因是订单量减少，属于需求侧问题。不过运营端有明显改善：退款率较 9 月大幅下降，且新客占比显著提升，说明拉新效果较好。
+* 口径说明：
+1. 有效订单定义为状态为「已付款」「已完成」的订单，已排除待付款、已退款订单；
+2. 退款率 = 当月已退款订单数 / 当月全部状态订单总数 × 100%；
+3. 新客占比 = 当月有效订单中新客订单数 / 当月有效订单总数 × 100%；
+4. 对比基准为 2025 年 9 月数据。"""
+    real_contrib = ("2025 年 10 月销售额环比下降 47.42%，核心原因及各品类贡献如下：\n"
+                    "1. 最主要影响因素：数码品类销售额大幅下滑，贡献了 56.7% 的整体下跌幅度，是 10 月销售额下降的核心原因。\n"
+                    "2. 其他协同因素：家电、服饰、家居、美妆、食品品类销售额均同步出现下滑，共同拉低了整体销售表现，"
+                    "无品类实现反向增长抵消跌幅。\n"
+                    "* 口径说明：以上为 2025 年 10 月与 9 月的环比分析，按品类维度拆解销售额差异。")
+
     cases = [
         ("正确月报", good_report, metric_facts, True),
+        ("含口径列表的真实月报", real_report, metric_facts, True),
         ("文档记录的事故月报", bad_report, metric_facts, False),
         ("正确归因", good_contrib, contrib_facts, True),
+        ("真实归因（贡献 56.7%）", real_contrib, contrib_facts, True),
         ("幻觉归因", bad_contrib, contrib_facts, False),
         ("拒答（无数字）", refused, metric_facts, True),
     ]
