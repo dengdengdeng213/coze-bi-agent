@@ -43,25 +43,31 @@ for r in rows:
 
 header = ['订单号', '下单日期', '品类', '渠道', '数量', '金额', '状态', '是否新客']
 csv_path = os.path.join(OUT_DIR, 'orders_cn_40.csv')
-with open(csv_path, 'w', newline='', encoding='utf-8-sig') as f:
-    w = csv.writer(f)
-    w.writerow(header)
-    w.writerows(rows)
 
-try:
-    from openpyxl import Workbook          # 可选依赖，仅本地生成 xlsx 用
-    wb = Workbook()
-    ws = wb.active
-    ws.title = '订单'
-    ws.append(header)
-    for r in rows:
-        ws.append(r)
-    wb.save(os.path.join(OUT_DIR, 'orders_cn_40.xlsx'))
-    print('xlsx ok')
-except Exception as e:                      # 评测环境不装 openpyxl 也能跑
-    print('xlsx skip:', e)
+# --check：只复算、不写文件。自测/CI 用这个模式，避免每次跑完都把 xlsx 改脏。
+CHECK_ONLY = "--check" in sys.argv
+if CHECK_ONLY:
+    print("check-only 模式：跳过写文件，只复算基准")
+else:
+    with open(csv_path, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
 
-print('CSV:', csv_path, os.path.getsize(csv_path), 'bytes')
+    try:
+        from openpyxl import Workbook          # 可选依赖，仅本地生成 xlsx 用
+        wb = Workbook()
+        ws = wb.active
+        ws.title = '订单'
+        ws.append(header)
+        for r in rows:
+            ws.append(r)
+        wb.save(os.path.join(OUT_DIR, 'orders_cn_40.xlsx'))
+        print('xlsx ok')
+    except Exception as e:                      # 评测环境不装 openpyxl 也能跑
+        print('xlsx skip:', e)
+
+    print('CSV:', csv_path, os.path.getsize(csv_path), 'bytes')
 
 # ---------------- 基准值复算 ----------------
 from collections import defaultdict

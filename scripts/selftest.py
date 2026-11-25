@@ -21,20 +21,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 STEPS = [
-    ("A · SQL 网关", os.path.join(ROOT, "workflow_nodes", "A_sql_guard.py"), "自测："),
-    ("B · 贡献度三态", os.path.join(ROOT, "workflow_nodes", "B_contrib_fix.py"), "=== 正常月份"),
-    ("C · 数字落地校验", os.path.join(ROOT, "workflow_nodes", "C_grounding_guard.py"), "自测："),
-    ("语义层 · 基准比对", os.path.join(ROOT, "metrics", "semantic_layer.py"), "逐值比对"),
-    ("数据 · 基线自检", os.path.join(ROOT, "data", "rebuild_baseline.py"), "基线自检"),
-    ("评测 · 回归", os.path.join(ROOT, "eval", "run_eval.py"), "已采集用例"),
+    ("A · SQL 网关", os.path.join(ROOT, "workflow_nodes", "A_sql_guard.py"), "自测：", []),
+    ("B · 贡献度三态", os.path.join(ROOT, "workflow_nodes", "B_contrib_fix.py"), "=== 正常月份", []),
+    ("C · 数字落地校验", os.path.join(ROOT, "workflow_nodes", "C_grounding_guard.py"), "自测：", []),
+    ("语义层 · 基准比对", os.path.join(ROOT, "metrics", "semantic_layer.py"), "逐值比对", []),
+    # --check：只复算不写文件，避免自测把 data/*.xlsx 改脏
+    ("数据 · 基线自检", os.path.join(ROOT, "data", "rebuild_baseline.py"), "基线自检", ["--check"]),
+    ("评测 · 回归", os.path.join(ROOT, "eval", "run_eval.py"), "已采集用例", []),
 ]
 
 
-def run(path, verbose):
+def run(path, verbose, args=None):
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        p = subprocess.run([sys.executable, path], capture_output=True, env=env, cwd=ROOT)
+        cmd = [sys.executable, path] + list(args or [])
+        p = subprocess.run(cmd, capture_output=True, env=env, cwd=ROOT)
     except Exception as e:
         return None, "启动失败：%s" % e
     out = (p.stdout or b"").decode("utf-8", "replace")
@@ -62,12 +64,12 @@ def main():
     print("coze-bi-agent · 自测汇总")
     print("=" * 74)
     failed = 0
-    for name, path, marker in STEPS:
+    for name, path, marker, args in STEPS:
         if not os.path.exists(path):
             print("  SKIP  %-18s 文件不存在" % name)
             failed += 1
             continue
-        code, out = run(path, verbose)
+        code, out = run(path, verbose, args)
         line = summary_line(name, out, marker)
         ok = (code == 0)
         # 评测脚本即使有待采集也返回 0；只要非零就算失败

@@ -24,4 +24,4 @@ jobs:
         run: python scripts/selftest.py --verbose
 
       - name: Rebuild baseline data and verify numbers
-        run: python data/rebuild_baseline.py
+        run: python data/rebuild_baseline.py --check
