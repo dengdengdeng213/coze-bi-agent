@@ -28,6 +28,7 @@ STEPS = [
     # --check：只复算不写文件，避免自测把 data/*.xlsx 改脏
     ("数据 · 基线自检", os.path.join(ROOT, "data", "rebuild_baseline.py"), "基线自检", ["--check"]),
     ("评测 · 回归", os.path.join(ROOT, "eval", "run_eval.py"), "已采集用例", []),
+    ("泛化 · 脏数据压测", os.path.join(ROOT, "eval", "run_robustness.py"), "结论：", []),
 ]
 
 

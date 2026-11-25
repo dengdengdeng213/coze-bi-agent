@@ -12,6 +12,16 @@
     "channel": "渠道",
     "new_customer": "是否新客"
   },
+  "schema_aliases": {
+    "order": ["订单号", "OrderID", "order_id", "订单编号", "InvoiceNo", "invoice_no"],
+    "date": ["下单日期", "OrderDate", "order_date", "订单日期", "InvoiceDate", "日期"],
+    "amount": ["金额", "Amount", "amount", "订单金额", "实付金额", "UnitPrice"],
+    "qty": ["数量", "Qty", "quantity", "Quantity", "件数"],
+    "status": ["状态", "Status", "status", "订单状态"],
+    "category": ["品类", "Category", "category", "商品类别", "类目"],
+    "channel": ["渠道", "Channel", "channel", "销售渠道"],
+    "new_customer": ["是否新客", "IsNewCustomer", "is_new_customer", "新客", "是否新用户"]
+  },
   "status": {
     "valid": ["已付款", "已完成"],
     "invalid": ["已退款", "待付款"],

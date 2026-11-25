@@ -24,8 +24,9 @@ SQL 由模板渲染，模型不再写 WHERE 条件：
 import csv
 import json
 import os
+import re
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 
 # ----------------------------- 目录 -----------------------------
@@ -36,18 +37,20 @@ def load_catalog(path=None, obj=None):
         return json.load(f)
 
 
-def available_metrics(cat, columns):
-    """columns: 实际文件里存在的列名集合（中文原名）。返回 (可用, 缺失)。"""
-    cols = set(columns)
+def available_metrics(cat, header, mapping=None):
+    """按「角色是否被映射到」判断指标能不能算，而不是按中文列名硬匹配。
+    这样英文表头（OrderID / Amount）也能正确判定。"""
+    mapping = mapping or map_columns(header, cat)
     ok, missing = [], {}
     for mid, m in cat["metrics"].items():
-        need = [cat["columns"].get(k, k) for k in m.get("required", [])]
-        lack = [c for c in need if c not in cols]
-        if not lack:
-            if m.get("expr"):
-                ok.append(mid)
-        else:
+        req = m.get("required", [])
+        lack = [cat["columns"].get(r, r) for r in req if r not in mapping]
+        if lack:
             missing[mid] = lack
+        elif m.get("expr"):
+            ok.append(mid)
+        else:
+            missing[mid] = ["表达式不可计算"]
     return ok, missing
 
 
@@ -153,6 +156,145 @@ def build_db(csv_path, table="user_data", encoding="utf-8-sig"):
     conn.executemany('INSERT INTO "%s" (%s) VALUES (%s)' % (table, cols, ",".join("?" * len(header))), rows)
     conn.commit()
     return conn, header, len(rows)
+
+
+# ----------------------------- 清洗层 -----------------------------
+# 现实里的表几乎不长测试数据那样：英文列名、金额带千分位和货币符号、
+# 日期三种格式、订单号重复、状态枚举更全。
+# 直接把这些值丢给 SQLite 的 CAST 会**静默算错**（"1,234.56" → 1.0），
+# 而且不报错 —— 所以清洗必须发生在解析层，SQL 只面对规范化后的数据。
+MONEY_STRIP = ("¥", "￥", "$", "元", " ", "\u00a0")
+
+
+def parse_money(v):
+    if v is None:
+        return None
+    s = str(v).strip()
+    if s == "":
+        return None
+    neg = s.startswith("(") and s.endswith(")")
+    if neg:
+        s = s[1:-1]
+    for ch in MONEY_STRIP:
+        s = s.replace(ch, "")
+    s = s.replace(",", "").replace("，", "")
+    try:
+        x = float(s)
+    except Exception:
+        return None
+    return -x if neg else x
+
+
+def parse_date(v):
+    """把 2025/10/01、2025年10月1日、2025-10-01 统一成 ISO；识别不了返回 None。"""
+    s = str(v or "").strip()
+    if not s:
+        return None
+    m = re.match(r"^(\d{4})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})\s*日?$", s)
+    if m:
+        y, mo, d = [int(x) for x in m.groups()]
+        if 1 <= mo <= 12 and 1 <= d <= 31:
+            return "%04d-%02d-%02d" % (y, mo, d)
+        return None
+    if re.match(r"^\d{5}$", s):          # Excel 日期序列号
+        try:
+            return (date(1899, 12, 30) + timedelta(days=int(s))).isoformat()
+        except Exception:
+            return None
+    return None
+
+
+def map_columns(header, cat):
+    """按 catalog 里的 schema_aliases 把中/英文列名映射到标准角色。"""
+    aliases = cat.get("schema_aliases") or {}
+    norm = {}
+    for h in header:
+        norm[str(h).strip().lower()] = h
+    out = {}
+    for role, names in aliases.items():
+        for n in names:
+            if str(n).strip().lower() in norm:
+                out[role] = norm[str(n).strip().lower()]
+                break
+    return out
+
+
+def clean_table(header, rows, cat):
+    """返回 (clean_rows, quality)。clean_rows 用 catalog 标准列名，值已规范化。"""
+    mapping = map_columns(header, cat)
+    canon = cat["columns"]
+    quality = {"rows_in": len(rows), "dup_rows": 0, "empty_amount": 0, "negative_amount": 0,
+               "bad_date": 0, "unknown_status": {}, "blank_new_customer": 0,
+               "mapped": dict(mapping)}
+    idx = {role: header.index(col) for role, col in mapping.items()}
+    status_valid = set(cat["status"]["valid"])
+    status_invalid = set(cat["status"]["invalid"])
+
+    seen = set()
+    out = []
+    for r in rows:
+        def get(role):
+            i = idx.get(role)
+            return r[i] if i is not None and i < len(r) else ""
+
+        oid = str(get("order")).strip()
+        d = parse_date(get("date"))
+        amt = parse_money(get("amount"))
+        qty = parse_money(get("qty"))
+        status = str(get("status")).strip()
+        newc = str(get("new_customer")).strip()
+
+        key = (oid, d, amt)
+        if oid and key in seen:            # 同一单号 + 同日期 + 同金额 = 重复录入
+            quality["dup_rows"] += 1
+            continue
+        if oid:
+            seen.add(key)
+
+        if d is None:
+            quality["bad_date"] += 1
+            continue
+        if amt is None:
+            quality["empty_amount"] += 1
+            continue
+        if amt < 0:
+            quality["negative_amount"] += 1     # 冲红 / 退款行，不进有效销售
+            continue
+        if status and status not in status_valid and status not in status_invalid:
+            quality["unknown_status"][status] = quality["unknown_status"].get(status, 0) + 1
+
+        if newc in ("Y", "y", "YES", "yes", "1"):
+            newc = "是"
+        elif newc in ("N", "n", "NO", "no", "0"):
+            newc = "否"
+        elif newc == "":
+            quality["blank_new_customer"] += 1
+
+        out.append({
+            canon["order"]: oid,
+            canon["date"]: d,
+            canon["category"]: str(get("category")).strip(),
+            canon["channel"]: str(get("channel")).strip(),
+            canon["qty"]: int(qty) if qty is not None else 0,
+            canon["amount"]: amt,
+            canon["status"]: status,
+            canon["new_customer"]: newc,
+        })
+    quality["rows_out"] = len(out)
+    return out, quality
+
+
+def build_db_from_clean(clean_rows, cat, table=None):
+    table = table or cat["table"]
+    cols = [cat["columns"][k] for k in
+            ("order", "date", "category", "channel", "qty", "amount", "status", "new_customer")]
+    conn = sqlite3.connect(":memory:")
+    conn.execute('CREATE TABLE "%s" (%s)' % (table, ",".join('"%s"' % c for c in cols)))
+    sql = 'INSERT INTO "%s" (%s) VALUES (%s)' % (
+        table, ",".join('"%s"' % c for c in cols), ",".join("?" * len(cols)))
+    conn.executemany(sql, [[r[c] for c in cols] for r in clean_rows])
+    conn.commit()
+    return conn
 
 
 def run(conn, sql):

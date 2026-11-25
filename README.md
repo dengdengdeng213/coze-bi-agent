@@ -14,6 +14,7 @@
 | 形态 | 扣子 Coze｜单 Agent + 3 条工作流（取数问答 / 异动归因 / 经营月报） |
 | 节点 | 23 个，其中 9 个是同一份共享执行层（解析 / 校验 / 执行）复制三份 |
 | 线上实测 | 2026-11-24：8 条验收 + 注入 + 空月份，**11 条真实回答全部通过**；回归评测 13/13（见 `docs/07_线上实测记录.md`） |
+| 泛化压测 | 12,240 行英文脏数据：**不做清洗层销售额少算 43.9%**，加清洗层后与真值逐值一致（见 `docs/08_泛化压力测试.md`） |
 | CI | GitHub Actions：push 时跑 `python scripts/selftest.py`（Py3.8 / 3.11） |
 | 数据 | 40 行人造基线（可复现）；真实数据接入见 Roadmap |
 | 依赖 | Python 3.8+，仅标准库 |
@@ -101,6 +102,10 @@ python metrics/semantic_layer.py
 
 # 3. 回归评测（期望值从原始 CSV 现算，不手抄）
 python eval/run_eval.py
+
+# 3b. 泛化压力测试（12,240 行英文脏数据：清洗层 vs 直接 CAST）
+python data/make_stress_dataset.py
+python eval/run_robustness.py
 
 # 4. 用扣子 API 自动采集回答（需 PAT / BOT_ID）
 python eval/collect_answers.py --only A1 A2 B1
