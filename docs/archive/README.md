@@ -1,7 +1,26 @@
 # 归档区（历史版本，不作为当前口径）
 
-这里放的是**改造前的设计稿与初版交付物**，只为「能追溯」而留，日常不看。
+这里放的是**改造前的设计稿、初版交付物与详版文档**，只为「能追溯」而留，日常不看。
 当前口径一律以仓库根目录的 `prompts/`、`workflow_nodes/`、`docs/`、`metrics/`、`eval/` 为准。
+
+---
+
+## legacy_package/ —— 第一版诊断与升级包里的独立文档
+
+这 4 份是**仓库其他文档没有覆盖的独立内容**（清桌面时先误判为重复，后经逐文件 hash 核对补回）：
+
+| 文件 | 独有价值（仓库的对应文档没有这些） |
+|---|---|
+| `00_诊断报告_详版.md`（25KB） | 完整问题清单 + 基准数字核对表 + **「面试官一定会问的 6 个问题」** + 附录复算脚本。仓库 `docs/03` / `docs/09` 是精简重构版，不含面试问答与全集核对 |
+| `01_升级路线图.md`（9KB） | 四阶段路线（阶段零～三）+ **「时间不够怎么办：3 天最小可行路径」** + 各阶段对应的简历数字。仓库 `docs/09` 只有 P0/P1/P2 清单，没有时间维度 |
+| `02_简历与面试改写.md`（10KB） | **两个简历改写版 + 30 秒/90 秒讲法 + 八个必被追问的问题及答法 + 三句别写的话 + 投递前自检表**。仓库没有专门的简历文档 |
+| `README_诊断包.md`（5KB） | 该交付包的索引与五条复现命令，可对照当时的自测结果 |
+
+> 其中「30 秒/90 秒讲法」和「八个必被追问问题」是面试直接能用的资产，**别当历史垃圾删掉**。
+
+---
+
+## 根目录 —— 从桌面收进来的零散历史件
 
 | 文件 | 来源 | 为什么留 |
 |---|---|---|
@@ -13,23 +32,27 @@
 | `人设提示词_最终版.txt` | 初版项目包 | 人设原文；当前版本在 `prompts/01_persona.md` |
 | `验收用例_v1.md` | 初版项目包 | 9 条验收的最初版本；当前在 `eval/answers/answers.json` + `docs/07` |
 | `全流程说明.docx` | 初版项目包 | 只有 docx 形态的说明，仓库其他地方是 md 版 |
-| `report_gen_节点配置_v1.md` | 初版项目包 | 月报工作流的旧节点配置，可对照现在的 `docs/10_节点装配单.md` |
+| `report_gen_节点配置_v1.md` | 初版项目包 | 月报工作流的旧节点配置（与 `docs/history_11_report_gen_v1.md` 同 hash） |
 | `归因解读_系统提示词_v1.txt` | 初版项目包 | 归因提示词旧版，可对照 `prompts/03_interpret_anomaly.md` |
-| `report_gen_对齐指标修复_v1.md` | 初版项目包 | 「对齐指标」那次修复的第一版方案，现由 `E_align_metrics.py` 实现 |
-| `rebuild_testdata.py` | 初版项目包 | 40 行基线数据的生成脚本；当前版本在 `data/rebuild_baseline.py` |
+| `report_gen_对齐指标修复_v1.md` | 初版项目包 | 「对齐指标」修复的第一版方案（与 `docs/12_report_gen_对齐指标修复.md` 同 hash） |
+| `rebuild_testdata.py` | 初版项目包 | 40 行基线数据生成脚本；当前版本在 `data/rebuild_baseline.py` |
 
-## 已丢弃（与仓库内容重复，删前做过 hash 比对）
+---
 
-| 桌面文件 | 与仓库哪份相同 |
+## 已删除（逐文件 MD5 核对后确认冗余）
+
+| 被删文件 | 核对结果 |
 |---|---|
-| `01_全流程图_总览.png` | `docs/img/architecture.png`（MD5 一致） |
-| `02/03/04_*_节点图.png` | `docs/img/flow_*.png` |
-| `03_全流程说明.md` | `docs/02_全流程说明.md`（MD5 一致） |
-| `示例_店铺订单_40行.csv` | `data/orders_cn_40.csv`（MD5 一致） |
-| `示例_店铺订单_40行.xlsx` | `data/orders_cn_40.xlsx` |
-| `10_anomaly_diag_节点6_计算贡献度.py` | `workflow_nodes/B_contrib_fix.py`（新版） |
-| `A/B/C_*.py`（诊断包 patches） | `workflow_nodes/A/B/C_*.py`（新版） |
-| `00_诊断报告.md` / `01_升级路线图.md` / `02_简历与面试改写.md` | `docs/03` `docs/09` `docs/05` 的合并版 |
+| `01_全流程图_总览.png` | 与 `docs/img/architecture.png` **同 hash** |
+| `02/03/04_*_节点图.png`（3 张） | 与 `docs/img/flow_*.png` **同 hash**（原先只比了大小，已补 hash） |
+| `03_全流程说明.md` | 与 `docs/02_全流程说明.md` **同 hash** |
+| `03_全流程说明.docx` | 已归档为 `archive/全流程说明.docx` |
+| `示例_店铺订单_40行.csv` | 与 `data/orders_cn_40.csv` **同 hash** |
+| `示例_店铺订单_40行.xlsx` | hash 不同，但**数据内容逐行一致**（8 列 40 行、首末行相同，差异只在 zip 元数据） |
+| `run_eval.py` / `answers.json` / `metrics_catalog.json` / `semantic_layer.py` | 均为早期版本，仓库同名文件为更新版（答案从 6 条扩到 11 条、语义层改成按角色判可用性） |
+| `B_contrib_fix.py` / `C_grounding_guard.py` / `10_anomaly_diag_节点6_计算贡献度.py` | 早期版本；现行版修了「零基期输出 +0.00%」「空月份拼半张报表」等 4 个 bug，且 `total_rate` 不再返回 null |
+| `A_sql_guard.py`（诊断包 patches） | 与 `workflow_nodes/A_sql_guard.py` **同 hash**，纯重复 |
+| `README.md`（诊断包根） | 已归档为 `archive/legacy_package/README_诊断包.md` |
 
 > 被删的桌面临时目录：`扣子经营分析助手_诊断与升级`、`扣子经营分析助手_流程图与说明`、`扣子AI经营分析助手项目`
 > 删除方式：进回收站，误删可从回收站还原。
