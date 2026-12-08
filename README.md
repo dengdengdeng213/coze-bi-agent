@@ -1,7 +1,7 @@
 # AI 经营数据分析 Agent
 
 <!-- LINKS:START -->
-**[GitHub](https://github.com/dengdengdeng213/coze-bi-agent)**
+**[▶ 在线试用](https://www.coze.cn/store/agent/7710872083810680895?bot_id=true)**　｜　**[GitHub](https://github.com/dengdengdeng213/coze-bi-agent)**
 <!-- LINKS:END -->
 
 ![selftest](https://github.com/dengdengdeng213/coze-bi-agent/actions/workflows/ci.yml/badge.svg)
