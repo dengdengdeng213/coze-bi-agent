@@ -1,7 +1,7 @@
 # AI 经营数据分析 Agent
 
 <!-- LINKS:START -->
-**在线试用**：（发布后由 `python scripts/set_link.py --site <链接> --repo <仓库地址>` 填入）　｜　**GitHub**：（同上）
+**[GitHub](https://github.com/dengdengdeng213/coze-bi-agent)**
 <!-- LINKS:END -->
 
 > 把 Excel 丢进来，用中文问「哪个品类卖得最好」「10 月为什么跌了」「出份月报」，拿到**带口径、可回溯**的结论。

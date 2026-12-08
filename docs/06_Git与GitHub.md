@@ -1,7 +1,8 @@
 # Git 与 GitHub 使用说明
 
-> 状态：Git 已安装并配置完成，SSH 密钥已生成。**只剩一步需要你点鼠标：把公钥贴到 GitHub。**
-> 全程不需要管理员权限，不需要 PAT，不需要 GitHub Desktop。
+> 状态：**已上线** —— <https://github.com/dengdengdeng213/coze-bi-agent>（Public，main 分支，37 次提交 / 79 个文件）
+> 账号 `dengdengdeng213`（id 363941218，2026-12-02 注册）。提交作者已统一改写为 `邓斐 <363941218+dengdengdeng213@users.noreply.github.com>`，所以 37 条提交都会挂在这个账号的头像下。
+> 全程不需要 PAT、不需要 GitHub Desktop、不需要管理员权限。
 
 ---
 
@@ -11,165 +12,138 @@
 |---|---|---|
 | Git | `D:\软件\Git`，2.56.1.windows.1 | 主程序，已在系统 PATH 里 |
 | Git Bash | `D:\软件\Git\git-bash.exe` | 需要 `bash` 时用（一般用不到） |
-| Git Credential Manager | `ucrt64\bin\git-credential-manager.exe` | HTTPS 方式时的浏览器登录（备选路线） |
+| Git Credential Manager | `ucrt64\bin\git-credential-manager.exe` | **现在用的主力**：浏览器登录一次，令牌存 Windows 凭据管理器 |
 | Git LFS | `ucrt64\bin\git-lfs.exe` | 以后要传数据集/大文件时用 |
-| OpenSSH | `D:\软件\Git\usr\bin\ssh.exe` | SSH 连接 GitHub |
-| SSH 密钥 | `C:\Users\dengdengdeng111\.ssh\id_ed25519`（ed25519，无口令） | 免密推送 |
-| 公钥 | 同目录 `id_ed25519.pub` | 需要贴到 GitHub（已复制到剪贴板一次） |
+| OpenSSH | `D:\软件\Git\usr\bin\ssh.exe` | SSH 连接 GitHub（备用路线） |
+| SSH 密钥 | `C:\Users\dengdengdeng111\.ssh\id_ed25519`（ed25519，无口令） | 备用路线，公钥**尚未注册**到账号 |
+| 系统代理 | `127.0.0.1:7897`（系统设置里已开） | GitHub 走的必经通道，见第二节 |
 
-> 之前尝试用 winget 装 Git 失败（`InternetOpenUrl() failed`，GitHub 下载被挡），
-> 实际这台机器上 `D:\软件\Git` 已经装好了 Git 2.56.1 —— 只是当时那个终端的 PATH 是旧的，所以 `git` 命令找不到。
-> 现在的解决方式是：不用重装，直接把 `D:\软件\Git\cmd` 保留在 PATH，新开终端即可用。
+> 之前用 winget 装 Git 失败（`InternetOpenUrl() failed`，GitHub 下载被挡），
+> 但这台机器 `D:\软件\Git` 早就装好了 Git 2.56.1，只是当时那个终端 PATH 是旧的。
+> 结论：不用重装，`D:\软件\Git\cmd` 在 PATH 里即可。
 
-## 二、已经替你配好的全局设置
+## 二、这台机器的网络实况（2026-12-08 实测，别重复踩）
+
+| 通道 | 结果 | 结论 |
+|---|---|---|
+| `https://github.com` 直连 | 被 reset（`code=000`、`Connection was reset`） | **git 走 HTTPS 直连必失败** |
+| `https://github.com` 经 `127.0.0.1:7897` | `200` | **推送走这条** |
+| `https://api.github.com` 直连 | `200`（走代理反而 403，出口 IP 被限流） | 建仓库/查状态用**直连** |
+| `github.com:22` | TCP 通，`Permission denied (publickey)` | 只是公钥没注册，不是被封 |
+| `ssh.github.com:443` | TCP 通，同样 `publickey` 拒绝 | 备用端口，已写进 `known_hosts` |
+
+所以本仓库的本地配置里固定了一条：
 
 ```ini
-[user]
-    name = 邓斐
-    email = dengdengdeng111@users.noreply.github.com
-[core]
-    quotepath = false          # git status 里中文文件名正常显示，而不是 \344\270\255
-    editor = notepad           # 避免误入 vim 出不来
-[init]
-    defaultBranch = main       # 新仓库默认分支叫 main，与 GitHub 一致
-[pull]
-    rebase = false
-[credential]
-    helper = manager           # 走 HTTPS 时自动弹浏览器登录
+[http "https://github.com"]
+    proxy = http://127.0.0.1:7897
 ```
 
-改身份（例如换成你的 GitHub 用户名）：
+代理端口变了（换 Clash 配置/换软件）就要同步改这一条，否则推到一半卡住超时。
 
-```bash
-git config --global user.name  "你的GitHub用户名"
-git config --global user.email "你的邮箱或GitHub noreply"
+## 三、日常推送：一条命令
+
+```powershell
+cd C:\Users\dengdengdeng111\Desktop\coze-项目智能体\01_项目源码
+powershell -ExecutionPolicy Bypass -File scripts\github_push.ps1
 ```
 
-`~/.ssh/config` 已写入：
+脚本做完整链路：读身份 → 从凭据管理器取令牌 → 探测代理 → 远端仓库不存在就用 API 建一个 Public 空仓库 → 写 origin 与代理 → `git push -u origin main`。
 
+参数：
+
+```powershell
+-Proxy http://127.0.0.1:7897   # 显式指定代理（自动探测失败时）
+-NoProxy                      # 强制直连（这台机器会失败，仅排错用）
+-RepoName other-name          # 换仓库名
 ```
-Host github.com
-  HostName github.com
-  User git
-  IdentityFile C:/Users/dengdengdeng111/.ssh/id_ed25519
-  IdentitiesOnly yes
-  ServerAliveInterval 30
+
+## 四、手动三条命令（不想用脚本时）
+
+```powershell
+cd C:\Users\dengdengdeng111\Desktop\coze-项目智能体\01_项目源码
+$env:HTTPS_PROXY = "http://127.0.0.1:7897"   # 不设就是前面那个 reset
+git add -A
+git commit -m "feat(nodes): …"
+git push
 ```
 
-连通性已验证：`github.com:22`、`https://github.com`、`api.github.com` 都可达。
+首次已做过 `-u`，之后 `git push` 即可。
 
----
+## 五、远端布局（两个远端，别搞混）
 
-## 三、唯一需要你做的：把公钥贴到 GitHub（30 秒）
+| 远端 | 地址 | 说明 |
+|---|---|---|
+| `origin` | `https://github.com/dengdengdeng213/coze-bi-agent.git` | **主**，简历上用的是这个 |
+| `gitee`  | `https://gitee.com/dengdengdeng221/coze-data-management.git` | 旧占位，从未推送过，留着不碍事 |
 
-公钥内容（如果剪贴板被覆盖了，用下面的命令再看一次）：
+想删掉 gitee：`git remote remove gitee`。
+
+## 六、改用 SSH（可选，以后想免代理再看）
+
+公钥（贴到 <https://github.com/settings/ssh/new>，Title 随便写）：
 
 ```
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILZQD+aPyhJgpOjMhF2V/o5vZ/8h1OmKYgSZX6rQV/Q8 dengdengdeng111@users.noreply.github.com
 ```
 
-步骤：
-1. 打开 <https://github.com/settings/ssh/new>
-2. **Title**：随便写，例如 `laptop`
-3. **Key**：直接 `Ctrl + V`（内容已在剪贴板）
-4. 点 **Add SSH key**
+> 现有令牌的权限是 `gist, repo, workflow`，**没有** `admin:public_key`，所以脚本没法替你调 API 注册公钥，这一步只能在网页点。
 
-验证（成功会打印 `Hi <你的用户名>! You've successfully authenticated...`）：
+注册后验证（`ssh -T` 退出码 1 是正常的，GitHub 不给 shell）：
 
 ```powershell
-ssh -T git@github.com
-```
-
-> 注意：`ssh -T` 的退出码是 1，这是正常的 —— GitHub 不提供 shell，所以它关掉连接。
-> 只要出现 `Hi xxx!` 就说明授权成功。
-
----
-
-## 四、把仓库推上去
-
-### 方式 A：用脚本（推荐）
-
-```powershell
-cd C:\Users\dengdengdeng111\Desktop\coze-bi-agent
-powershell -ExecutionPolicy Bypass -File scripts\github_setup.ps1
-```
-
-脚本会依次做：配身份 → 确认分支是 `main` → 检查 SSH 授权（没授权就复制公钥并打开网页等你）→ 加远端 → 打开新建仓库页面 → `git push -u origin main`。
-
-**建仓库时注意**：名字必须是 `coze-bi-agent`，选 **Public**（简历要能点开），**不要**勾 Add README / .gitignore / license —— 本地已有内容，勾了会冲突。
-
-### 方式 B：手动三条命令
-
-```powershell
-cd C:\Users\dengdengdeng111\Desktop\coze-bi-agent
-git remote add origin git@github.com:<你的用户名>/coze-bi-agent.git
+ssh -T git@github.com        # 出现 Hi dengdengdeng213! 即成功
+git remote set-url origin git@github.com:dengdengdeng213/coze-bi-agent.git
 git push -u origin main
 ```
 
-如果作者信息要改（提交已经写好、还没推送，改写是安全的）：
+`~/.ssh/config` 已写好（`IdentityFile C:/Users/dengdengdeng111/.ssh/id_ed25519`、`ServerAliveInterval 30`）。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\github_setup.ps1 -GitHubUser 你的用户名 -RewriteAuthor
-```
-
----
-
-## 五、备选：HTTPS 路线（不想用 SSH 时）
-
-这台机器装了 Git Credential Manager，走 HTTPS 会**弹浏览器授权**，不用手动建 PAT：
-
-```powershell
-git remote set-url origin https://github.com/<用户名>/coze-bi-agent.git
-git push -u origin main      # 首次会弹 GCM 窗口 → Sign in with browser
-```
-
-凭据会存进 Windows 凭据管理器，之后不再问。
-
-> 如果 GCM 弹窗失败（老版本/无 .NET），退回到 PAT：
-> GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → 勾 `repo` → 生成后当密码用，用户名填你的 GitHub 用户名。
-
----
-
-## 六、日常命令速查
+## 七、日常命令速查
 
 ```bash
 git status                     # 现在改了哪些文件
 git diff                       # 看具体改动
-git add <文件>                 # 暂存
 git add -A                     # 全部暂存（含删除）
 git commit -m "feat: xxx"      # 提交
-git push                       # 推到 GitHub（首次之后不用再加 -u）
-git pull                       # 拉取（多人协作/在网页上改过 README 时）
+git push                       # 推到 GitHub
+git pull --rebase              # 在网页上改过 README 时先拉
 git log --oneline -10          # 最近 10 条提交
 git checkout -- <文件>          # 丢弃未提交的改动
-git restore --staged <文件>     # 撤销 git add
 ```
 
-提交信息建议按本仓库既有风格：`feat(nodes): …` / `fix(eval): …` / `docs: …` / `chore: …`。
+提交信息按本仓库既有风格：`feat(nodes): …` / `fix(eval): …` / `docs: …` / `chore: …`。
 
----
+推之前先跑自测，全绿再提交：
 
-## 七、常踩的坑
+```powershell
+python scripts/selftest.py     # 10 项，最后一行应打印「全部通过」
+```
+
+## 八、常踩的坑
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `git: command not found` | 终端是安装前打开的，PATH 是旧的 | 关掉重开终端；VS Code 要重启 |
-| `Permission denied (publickey)` | 公钥没贴到 GitHub，或贴错账号 | `ssh -T git@github.com` 自查；重新贴 key |
-| `Host key verification failed` | 首次连接未信任主机 | `ssh-keyscan github.com >> ~/.ssh/known_hosts` |
-| `fatal: remote origin already exists` | 已加过远端 | `git remote set-url origin <新地址>` |
-| `error: failed to push some refs (fetch first)` | 远端有本地没有的提交（建仓库时勾了 README） | `git pull --rebase origin main` 后再 push，或删掉远端重建空仓库 |
-| `dubious ownership` | 仓库目录属主与当前用户不一致 | `git config --global --add safe.directory <仓库路径>` |
-| 文件名显示 `\344\270\255` | `core.quotepath=true` | 已设为 `false`；老仓库可 `git config core.quotepath false` |
-| `LF will be replaced by CRLF` | Windows 换行转换 | 无害警告；如要关闭：`git config --global core.autocrlf false` |
-| 推送卡住/超时 | 网络到 GitHub 不稳 | 重试；或改用 HTTPS 走 443；长期可配代理 |
-| 大文件被拒（100MB） | GitHub 单文件上限 | 用 LFS：`git lfs track "*.xlsx"` |
+| `git: command not found` | 终端是安装前打开的，PATH 是旧的 | 关掉重开；VS Code 重启 |
+| `Recv failure: Connection was reset` | 没走代理就直连 github.com | 设 `HTTPS_PROXY`，或跑 `scripts\github_push.ps1` |
+| `remote: Repository not found` | 远端还没建，或账号/仓库名不对 | 跑 `github_push.ps1`（会自动建）；或网页新建 |
+| `Permission denied (publickey)` | 走 SSH 但公钥没注册 | 贴公钥；或干脆用 HTTPS |
+| `Host key verification failed` | 首次连 ssh.github.com | `ssh-keyscan -p 443 ssh.github.com >> ~/.ssh/known_hosts`（已做） |
+| `HTTP 403` 调 API | 代理出口 IP 被限流 | 带 token 访问，且 api 走直连 |
+| `fatal: remote origin already exists` | 已加过远端 | `git remote set-url origin <地址>` |
+| 令牌失效（`Authentication failed`） | GCM 里的 OAuth 令牌过期/被撤销 | 删掉 Windows 凭据管理器里的 `git:https://github.com`，再 push 一次会弹浏览器登录 |
+| 文件名显示 `\344\270\255` | `core.quotepath=true` | 已设 `false` |
+| 推送卡住/超时 | 代理没开或端口变了 | 查 `127.0.0.1:7897` 是否在听，改 `http.https://github.com.proxy` |
+| 大文件被拒（100MB） | GitHub 单文件上限 | `git lfs track "*.xlsx"` |
 
----
+## 九、和简历的关系
 
-## 八、和简历的关系
+仓库已推上去，简历里可以写「GitHub / 在线演示」了（在线试用链接等扣子发布后用 `python scripts/set_link.py --site <链接>` 填）。
 
-仓库推上去之后，简历里才敢写「GitHub / 在线演示」。
-另外两点价值：
+两点价值：
 
-1. **commit 历史本身就是证据**：10 条按模块分开的提交，比「一次性上传所有文件」可信得多；
-2. **Actions 会跑自测**：`Actions` 标签里 selftest 通过，等于给「我做了回归评测」这句话盖了个可验证的章。
+1. **commit 历史本身就是证据**：37 条按模块分开的提交，比「一次性上传所有文件」可信得多；
+2. **Actions 会跑自测**：`Actions` 标签里 selftest 通过（Py3.8 / 3.11 两档），等于给「我做了回归评测」这句话盖了个可验证的章。
+
+> 改写作者之前打了本地标签 `backup-pre-author-rewrite`（指向改写前的 `18896a8`）。
+> 确认远端没问题后可以删：`git tag -d backup-pre-author-rewrite`。

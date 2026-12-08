@@ -8,10 +8,18 @@ on:
 
 jobs:
   selftest:
-    runs-on: ubuntu-latest
+    # 3.8 只保留在 ubuntu-22.04：ubuntu-latest 已升到 26.04，
+    # setup-python 的 python-versions 清单里 3.8 只到 24.04，跑到 26.04 会直接
+    # "Version 3.8 was not found in the local cache" 把整个 job 判失败。
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.8", "3.11"]
+        include:
+          - python-version: "3.8"
+            os: ubuntu-22.04
+          - python-version: "3.11"
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
