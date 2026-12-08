@@ -1,6 +1,6 @@
 # Git 与 GitHub 使用说明
 
-> 状态：**已上线** —— <https://github.com/dengdengdeng213/coze-bi-agent>（Public，main 分支，37 次提交 / 79 个文件）
+> 状态：**已上线** —— <https://github.com/dengdengdeng213/coze-bi-agent>（Public，main 分支，39 次提交 / 80 个文件）
 > 账号 `dengdengdeng213`（id 363941218，2026-12-02 注册）。提交作者已统一改写为 `邓斐 <363941218+dengdengdeng213@users.noreply.github.com>`，所以 37 条提交都会挂在这个账号的头像下。
 > 全程不需要 PAT、不需要 GitHub Desktop、不需要管理员权限。
 
@@ -142,7 +142,7 @@ python scripts/selftest.py     # 10 项，最后一行应打印「全部通过�
 
 两点价值：
 
-1. **commit 历史本身就是证据**：37 条按模块分开的提交，比「一次性上传所有文件」可信得多；
+1. **commit 历史本身就是证据**：39 条按模块分开的提交，比「一次性上传所有文件」可信得多；
 2. **Actions 会跑自测**：`Actions` 标签里 selftest 通过（Py3.8 / 3.11 两档），等于给「我做了回归评测」这句话盖了个可验证的章。
 
 > 改写作者之前打了本地标签 `backup-pre-author-rewrite`（指向改写前的 `18896a8`）。
