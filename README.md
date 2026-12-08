@@ -4,6 +4,8 @@
 **[GitHub](https://github.com/dengdengdeng213/coze-bi-agent)**
 <!-- LINKS:END -->
 
+![selftest](https://github.com/dengdengdeng213/coze-bi-agent/actions/workflows/ci.yml/badge.svg)
+
 > 把 Excel 丢进来，用中文问「哪个品类卖得最好」「10 月为什么跌了」「出份月报」，拿到**带口径、可回溯**的结论。
 > 核心不是「让大模型写 SQL」，是**让它不能编**：数字由代码算，模型只负责说人话，输出再过一道数字回溯闸门。
 
